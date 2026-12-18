@@ -37,5 +37,5 @@ pluginManagement {
 }
 
 rootProject.name = 'FerriteCore-1.19'
-// Fabric is not maintained on this backport branch (its 1.19.2 toolchain no longer resolves)
-include("Common", "Forge")
+// Only Forge is built on this backport branch. Common/ holds shared sources compiled by the Forge project
+include("Forge")

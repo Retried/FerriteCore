@@ -17,7 +17,9 @@ apply plugin: 'net.minecraftforge.gradle'
 apply plugin: 'eclipse'
 //apply plugin: 'org.parchmentmc.librarian.forgegradle'
 apply plugin: 'org.spongepowered.mixin'
-apply plugin: 'ferritecore.loader-conventions'
+apply plugin: 'ferritecore.subproject-conventions'
+
+archivesBaseName = "${mod_id}-${mod_version}-forge"
 
 def fcMixinConfigs = [
         "predicates",
@@ -32,10 +34,34 @@ def fcMixinConfigs = [
         .<String> map({ s -> "ferritecore." + s + ".mixin.json" })
         .collect(Collectors.toList())
 
-// Work around what I consider a bug in FG: Common:googleimpl source set is specified as mod source, but FG tries to
-// compile it in this project
+// The shared code lives in ../Common, but is compiled as part of this project. The VanillaGradle setup previously
+// used for the Common project no longer resolves for 1.19.2, and FG provides the same (mojmap) Minecraft classes.
+def commonDir = rootProject.file('Common/src')
 sourceSets {
-    googleimpl
+    main {
+        java.srcDir new File(commonDir, 'main/java')
+        resources.srcDir new File(commonDir, 'main/resources')
+    }
+    // Only defines classes that override the package-private Google methods as public, to allow access from other
+    // packages. Loaded on the app classloader
+    googleaccess {
+        java.srcDirs = [new File(commonDir, 'googleaccess/java')]
+    }
+    // Defines custom implementations of ImmutableMap (and related classes). These classes live on the transforming
+    // classloader, but need to be loaded after googleaccess
+    googleimpl {
+        java {
+            srcDirs = [new File(commonDir, 'googleimpl/java')]
+            compileClasspath += googleaccess.output + main.compileClasspath + main.output
+        }
+    }
+    test {
+        java {
+            srcDirs = [new File(commonDir, 'test/java')]
+            compileClasspath += googleimpl.output
+            runtimeClasspath += googleaccess.output + googleimpl.output
+        }
+    }
 }
 
 minecraft {
@@ -50,8 +76,7 @@ minecraft {
             mods {
                 ferritecore {
                     source sourceSets.main
-                    source project(":Common").sourceSets.main
-                    source project(":Common").sourceSets.googleimpl
+                    source sourceSets.googleimpl
                 }
             }
         }
@@ -63,8 +88,7 @@ minecraft {
             mods {
                 ferritecore {
                     source sourceSets.main
-                    source project(":Common").sourceSets.main
-                    source project(":Common").sourceSets.googleimpl
+                    source sourceSets.googleimpl
                 }
             }
         }
@@ -74,18 +98,52 @@ minecraft {
 dependencies {
     minecraft group: 'net.minecraftforge', name: 'forge', version: "${minecraft_version}-${forge_version}"
     annotationProcessor group: 'org.spongepowered', name: 'mixin', version: '0.8.5', classifier: 'processor'
+    compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
+    googleaccessCompileOnly group: 'com.google.guava', name: 'guava', version: '31.1-jre'
+    runtimeOnly sourceSets.googleimpl.output
+    testImplementation(platform(group: 'org.junit', name: 'junit-bom', version: '5.9.3'))
+    testImplementation group: 'org.junit.jupiter', name: 'junit-jupiter'
+    testRuntimeOnly group: 'org.junit.platform', name: 'junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
 }
 
 jar.finalizedBy('reobfJar')
 
 mixin {
-    add project(":Common").sourceSets.main, "${mod_id}.refmap.json"
+    add sourceSets.main, "${mod_id}.refmap.json"
     configNames += fcMixinConfigs
 }
 
-jar {
+processResources {
     filesMatching("*.mixin.json") {
         expand "refmap_target": "${mod_id}."
+    }
+    // Move googleaccess to a directory that does not match the package to prevent accidental loads
+    into('googleaccess') {
+        from sourceSets.googleaccess.output
+        rename { String filename ->
+            // Add suffix to stop parts of the toolchain from moving these classes to the "correct" package
+            filename + "_manual"
+        }
+    }
+}
+
+jar {
+    from sourceSets.googleimpl.output
+    manifest {
+        attributes([
+            'Specification-Title'     : mod_name,
+            'Specification-Vendor'    : mod_author,
+            'Specification-Version'   : mod_version,
+            'Implementation-Title'    : project.name,
+            'Implementation-Version'  : mod_version,
+            'Implementation-Vendor'   : mod_author,
+            'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
+            'Build-On-Minecraft'      : minecraft_version
+        ])
     }
 }
 

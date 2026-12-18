@@ -15,4 +15,4 @@ jobs:
           java-version: 17
           cache: gradle
       - name: Test on Java 17
-        run: ./gradlew :Common:test --rerun-tasks
+        run: ./gradlew :Forge:test --rerun-tasks
