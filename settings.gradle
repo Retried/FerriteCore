@@ -37,4 +37,5 @@ pluginManagement {
 }
 
 rootProject.name = 'FerriteCore-1.19'
-include("Common", "Fabric", "Forge")
+// Fabric is not maintained on this backport branch (its 1.19.2 toolchain no longer resolves)
+include("Common", "Forge")
