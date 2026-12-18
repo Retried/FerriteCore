@@ -16,3 +16,6 @@ jobs:
           cache: gradle
       - name: Test on Java 17
         run: ./gradlew :Forge:test --rerun-tasks
+      - name: Test summary
+        if: always()
+        run: grep -ho "tests=\"[0-9]*\" skipped=\"[0-9]*\" failures=\"[0-9]*\" errors=\"[0-9]*\"" Forge/build/test-results/test/*.xml

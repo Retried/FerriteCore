@@ -21,3 +21,8 @@ jobs:
         with:
           name: ferritecore-forge-1.19.2
           path: Forge/build/libs/ferritecore-*-forge.jar
+      - name: Show jar contents
+        run: |
+          unzip -l Forge/build/libs/ferritecore-*-forge.jar
+          unzip -p Forge/build/libs/ferritecore-*-forge.jar META-INF/mods.toml
+          unzip -p Forge/build/libs/ferritecore-*-forge.jar ferritecore.modelsides.mixin.json
