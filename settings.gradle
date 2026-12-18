@@ -37,4 +37,5 @@ pluginManagement {
 }
 
 rootProject.name = 'FerriteCore-1.19'
-include("Common", "Fabric", "Forge")
+// Only Forge is built on this backport branch. Common/ holds shared sources compiled by the Forge project
+include("Forge")

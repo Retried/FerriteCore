@@ -1,6 +1,8 @@
 package malte0811.ferritecore.impl;
 
 import com.google.common.base.Splitter;
+import it.unimi.dsi.fastutil.Hash;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenCustomHashMap;
 import malte0811.ferritecore.util.PredicateHelper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -8,16 +10,13 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.apache.commons.lang3.tuple.Pair;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public class KeyValueConditionImpl {
-    private static final Map<Pair<Property<?>, Comparable<?>>, Predicate<BlockState>> STATE_HAS_PROPERTY_CACHE = new ConcurrentHashMap<>();
+    private static final Map<KeyValuePair, Predicate<BlockState>> STATE_HAS_PROPERTY_CACHE = new ConcurrentHashMap<>();
 
     /**
      * A copy of {@link net.minecraft.client.renderer.block.model.multipart.KeyValueCondition#getPredicate(StateDefinition)}
@@ -80,13 +79,32 @@ public class KeyValueConditionImpl {
         } else {
             T unwrapped = optional.get();
             return STATE_HAS_PROPERTY_CACHE.computeIfAbsent(
-                    Pair.of(property, unwrapped),
+                    new KeyValuePair(property, unwrapped),
                     pair -> {
-                        Comparable<?> valueInt = pair.getRight();
-                        Property<?> propInt = pair.getLeft();
+                        Comparable<?> valueInt = pair.value();
+                        Property<?> propInt = pair.key();
                         return state -> state.getValue(propInt).equals(valueInt);
                     }
             );
+        }
+    }
+
+    /**
+     * The equals/hashCode semantics here need to match the vanilla behavior, i.e. properties are always compared as
+     * references (see StateHolder) while the values are "properly" compared.
+     */
+    private record KeyValuePair(Property<?> key, Comparable<?> value) {
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (o == null || getClass() != o.getClass()) return false;
+            KeyValuePair that = (KeyValuePair) o;
+            return key == that.key && Objects.equals(value, that.value);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * System.identityHashCode(key) + Objects.hashCode(value);
         }
     }
 }

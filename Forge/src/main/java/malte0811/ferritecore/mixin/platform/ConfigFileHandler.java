@@ -3,16 +3,25 @@ package malte0811.ferritecore.mixin.platform;
 import com.electronwill.nightconfig.core.ConfigSpec;
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import malte0811.ferritecore.mixin.config.FerriteConfig.Option;
+import malte0811.ferritecore.mixin.config.IPlatformConfigHooks;
 import malte0811.ferritecore.util.Constants;
+import net.minecraftforge.fml.loading.FMLLoader;
 import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraftforge.fml.loading.moddiscovery.ModInfo;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
+import java.util.Optional;
 
-public class ConfigFileHandler {
-    // Called reflectively from FerriteConfig
-    public static void finish(List<Option> options) {
+// Instantiated reflectively in FerriteConfig
+public class ConfigFileHandler implements IPlatformConfigHooks {
+    private static final Logger LOGGER = LoggerFactory.getLogger("ferritecore-overrides");
+
+    @Override
+    public void readAndUpdateConfig(List<Option> options) throws IOException {
         ConfigSpec spec = new ConfigSpec();
         for (Option o : options) {
             spec.define(o.getName(), o.getDefaultValue());
@@ -27,6 +36,25 @@ public class ConfigFileHandler {
         configData.save();
         for (Option o : options) {
             o.set(configData::get);
+        }
+    }
+
+    @Override
+    public void collectDisabledOverrides(OverrideCallback disableOption) {
+        for (ModInfo mod : FMLLoader.getLoadingModList().getMods()) {
+            Optional<Object> maybeOverrides = mod.getConfig().getConfigElement(Constants.DISABLED_OVERRIDES_KEY);
+            if (maybeOverrides.isEmpty()) { continue; }
+            if (maybeOverrides.get() instanceof List<?> overrides) {
+                for (Object override : overrides) {
+                    if (override instanceof String overrideName) {
+                        disableOption.addOverride(overrideName, mod.getModId());
+                    } else {
+                        LOGGER.warn("Override list for {} contains non-string {}", mod.getModId(), override);
+                    }
+                }
+            } else {
+                LOGGER.warn("Overrides for {} are not a list: {}", mod.getModId(), maybeOverrides.get());
+            }
         }
     }
 
