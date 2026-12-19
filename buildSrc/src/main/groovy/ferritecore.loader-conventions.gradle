@@ -51,7 +51,7 @@ compileJava.doFirst {
 }
 
 jar {
-    from project(":Common").sourceSets.googleimpl.java.outputDir
+    from project(":Common").sourceSets.googleimpl.java.destinationDirectory
 }
 
 tasks.withType(JavaCompile) {
@@ -62,7 +62,7 @@ tasks.withType(JavaCompile) {
 
 dependencies {
     implementation project(":Common")
-    runtimeOnly files(project(":Common").sourceSets.googleimpl.java.outputDir)
+    runtimeOnly files(project(":Common").sourceSets.googleimpl.java.destinationDirectory)
 }
 
 processResources {

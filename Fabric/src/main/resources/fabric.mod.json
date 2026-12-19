@@ -35,6 +35,7 @@
     "ferritecore.predicates.mixin.json",
     "ferritecore.dedupbakedquad.mixin.json",
     "ferritecore.threaddetec.mixin.json",
+    "ferritecore.modelsides.mixin.json",
     "ferritecore.fabric.mixin.json"
   ],
   "custom": {
