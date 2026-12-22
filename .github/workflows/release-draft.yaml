@@ -1,0 +1,26 @@
+name: Draft release from tested build
+on:
+  push:
+    branches: [claude/project-thread-df3egj]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      # Successful build of the 1.19.2 branch at RELEASE_SHA
+      BUILD_RUN: "50503448592"
+      RELEASE_SHA: 1cb995b28af8dd04312f5dd6651aae185f5e9a8f
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create draft release with the built jar
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" --jq .head_sha)" = "$RELEASE_SHA"
+          gh run download "$BUILD_RUN" -n ferritecore-forge-1.19.2 -D out
+          sha256sum out/ferritecore-5.0.4-forge.jar
+          gh release create build-5.0.4 out/ferritecore-5.0.4-forge.jar --draft \
+            --target "$RELEASE_SHA" --title "FerriteCore 5.0.4 (Forge 1.19.2)" --notes-file changelog/5.0.4.md
