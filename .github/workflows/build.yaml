@@ -26,3 +26,46 @@ jobs:
           unzip -l Forge/build/libs/ferritecore-*-forge.jar
           unzip -p Forge/build/libs/ferritecore-*-forge.jar META-INF/mods.toml
           unzip -p Forge/build/libs/ferritecore-*-forge.jar ferritecore.modelsides.mixin.json
+
+  # Publishes a GitHub release when a push to 1.19.2 contains a mod_version that has not been released yet.
+  # To release: bump mod_version in gradle.properties and add changelog/<version>.md.
+  release:
+    needs: run
+    if: github.ref == 'refs/heads/1.19.2'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download tested jar
+        uses: actions/download-artifact@v4
+        with:
+          name: ferritecore-forge-1.19.2
+          path: release
+      - name: Publish release if the version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          prop() { sed -n "s/^$1=//p" gradle.properties | tr -d '\r'; }
+          version=$(prop mod_version)
+          minecraft=$(prop minecraft_version)
+          tag="build-$version"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "::notice::$tag is already released, nothing to do"
+            exit 0
+          fi
+          if git ls-remote --exit-code origin "refs/tags/$tag" > /dev/null; then
+            echo "::error::Tag $tag exists without a release, not attaching a build of a different commit to it"
+            exit 1
+          fi
+          if [ ! -f "changelog/$version.md" ]; then
+            echo "::error::changelog/$version.md is missing, add it to release $version"
+            exit 1
+          fi
+          gh release create "$tag" "release/ferritecore-$version-forge.jar" \
+            --target "$GITHUB_SHA" \
+            --title "FerriteCore $version (Forge $minecraft)" \
+            --notes-file "changelog/$version.md"
